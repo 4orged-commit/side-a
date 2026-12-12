@@ -165,6 +165,7 @@ function refreshAll() {
 async function load() {
   if (FAMILY) {
     const data = await unlock(await api('vault.json'));
+    keepOffline();
     state.info = data.info;
     state.records = data.records;
   } else {
@@ -713,8 +714,9 @@ function renderCatalogue() {
         <span class="hbar-val">${n.toLocaleString('en-PH')} of ${all.length.toLocaleString('en-PH')} · ${all.length ? Math.round((n / all.length) * 100) : 0}%</span></span>
         <span class="meter-track"><span class="meter-fill"></span></span></li>`).join('')}</ul>
     </section>
-    ${FAMILY ? `<p class="updated pad">Updated ${esc(niceDate(state.info.updated))}</p>` : ''}
+    ${FAMILY ? `<p class="updated pad">Updated ${esc(niceDate(state.info.updated))}</p><p class="hint pad" id="offline-status"></p>` : ''}
   </div>`;
+  offlineStatus().then((text) => { const el = document.getElementById('offline-status'); if (el) el.textContent = text; });
   // Bar sizes are set from script (the page's security policy forbids inline styles).
   main.querySelectorAll('.meter').forEach((m) => m.querySelector('.meter-fill').style.setProperty('--w', `${all.length ? (+m.dataset.n / all.length) * 100 : 0}%`));
 }
@@ -1260,6 +1262,29 @@ function renderPressingPicker(rec) {
     }));
   };
   look();
+}
+
+// ---------- offline (Dad's copy only): sw.js keeps the app, the records and the covers on the phone
+if (FAMILY && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* still works online */ });
+}
+/** After unlocking: ask the service worker to save any covers it doesn't have yet, and ask the phone to keep them. */
+function keepOffline() {
+  if (!FAMILY || !('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage('warm')).catch(() => {});
+  navigator.storage?.persist?.().catch(() => {});
+}
+/** "624 of 624 covers saved on this phone" for the Catalogue page. */
+async function offlineStatus() {
+  if (!FAMILY || !('caches' in window) || !navigator.serviceWorker?.controller) return '';
+  try {
+    const saved = (await (await caches.open('side-a-covers')).keys()).length;
+    const total = state.records.filter((r) => r.cover).length;
+    return saved >= total ? `Works offline: the records and all ${total.toLocaleString('en-PH')} covers are saved on this phone.`
+      : `Saving for offline use: ${saved.toLocaleString('en-PH')} of ${total.toLocaleString('en-PH')} covers so far (keep it open on Wi-Fi to finish).`;
+  } catch {
+    return '';
+  }
 }
 
 // ---------- the family copy's lock (see scripts/family.py: AES-GCM, key from PBKDF2-SHA256 of the password)
