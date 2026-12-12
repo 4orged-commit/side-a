@@ -598,6 +598,17 @@ function renderStats() {
   main.innerHTML = `<div class="page stats">
     <header class="head"><h1 class="h1">Stats</h1></header>
     <div class="tiles pad">${tiles.map(([label, v]) => `<div class="tile"><div class="tile-label">${esc(label)}</div><div class="tile-value">${esc(v)}</div></div>`).join('')}</div>
+    <section class="block"><h2>Collection</h2>
+      <p class="hint">How complete the catalogue is.</p>
+      <ul class="meters">${[
+        ['Covers', all.filter((r) => r.cover).length],
+        ['About this record', all.filter((r) => r.about || r.about_facts).length],
+        ['Stories', all.filter((r) => r.notes).length],
+        ['Graded', all.filter((r) => r.media_grade || r.sleeve_grade).length],
+      ].map(([label, n]) => `<li class="meter" data-n="${n}"><span class="hbar-top"><span class="hbar-name">${esc(label)}</span>
+        <span class="hbar-val">${n.toLocaleString('en-PH')} of ${all.length.toLocaleString('en-PH')} · ${all.length ? Math.round((n / all.length) * 100) : 0}%</span></span>
+        <span class="meter-track"><span class="meter-fill"></span></span></li>`).join('')}</ul>
+    </section>
     ${money ? `<div class="chips" role="group" aria-label="Measure">${[['spent', 'Spent'], ['records', 'Records']].map(([k, l]) =>
       `<button class="chip" data-measure="${k}" aria-pressed="${measure === k}">${l}</button>`).join('')}</div>` : ''}
 
@@ -626,6 +637,7 @@ function renderStats() {
   </div>`;
 
   // Bar sizes are set from script (the page's security policy forbids inline styles).
+  main.querySelectorAll('.meter').forEach((m) => m.querySelector('.meter-fill').style.setProperty('--w', `${all.length ? (+m.dataset.n / all.length) * 100 : 0}%`));
   const yearValues = years.map(value);
   const maxYear = Math.max(1, ...yearValues);
   const peak = yearValues.indexOf(Math.max(...yearValues));

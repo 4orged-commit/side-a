@@ -199,6 +199,10 @@ body.refreshing #refresh svg { animation: spin .8s linear infinite; }
 .hbar-track { display: block; margin-top: 6px; height: 10px; }
 .hbar-fill { display: block; width: var(--w, 0%); min-width: 2px; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
 .hbars + .table-view { margin-top: 12px; }
+/* Meters: a share of the whole; the track is a light step of the same amber. */
+.meters { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.meter-track { display: block; margin-top: 6px; height: 8px; border-radius: 4px; background: rgba(240, 168, 72, .18); overflow: hidden; }
+.meter-fill { display: block; width: var(--w, 0%); height: 100%; border-radius: 4px; background: var(--accent); }
 .table-view { margin-top: 12px; }
 .table-view summary { display: inline-flex; align-items: center; min-height: 44px; font: 600 13px var(--sans); color: var(--muted); cursor: pointer; }
 .table-view table { width: 100%; border-collapse: collapse; font-size: 14px; }
