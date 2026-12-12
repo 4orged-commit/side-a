@@ -582,6 +582,7 @@ function renderStats() {
   const shops = [...ix.shops].sort((a, b) => value(b) - value(a)).slice(0, 8);
   const bands = PRICE_BANDS.map(([lo, hi, label]) => ({ label, n: priced.filter((r) => r.price_paid >= lo && r.price_paid < hi).length }));
   const priciest = [...priced].sort((a, b) => b.price_paid - a.price_paid).slice(0, 10);
+  const wanted = all.filter((r) => onDiscogs(r) && r.market_want).sort((a, b) => b.market_want - a.market_want).slice(0, 10);
 
   const tiles = [
     ['Records', all.length.toLocaleString('en-PH')],
@@ -605,6 +606,7 @@ function renderStats() {
         ['About this record', all.filter((r) => r.about || r.about_facts).length],
         ['Stories', all.filter((r) => r.notes).length],
         ['Graded', all.filter((r) => r.media_grade || r.sleeve_grade).length],
+        ...(all.some((r) => r.market_checked) ? [['Found on Discogs', all.filter(onDiscogs).length]] : []),
       ].map(([label, n]) => `<li class="meter" data-n="${n}"><span class="hbar-top"><span class="hbar-name">${esc(label)}</span>
         <span class="hbar-val">${n.toLocaleString('en-PH')} of ${all.length.toLocaleString('en-PH')} · ${all.length ? Math.round((n / all.length) * 100) : 0}%</span></span>
         <span class="meter-track"><span class="meter-fill"></span></span></li>`).join('')}</ul>
@@ -633,6 +635,8 @@ function renderStats() {
 
     <section class="block"><h2>Most expensive</h2></section>
     <ul class="rows">${priciest.map((r) => recordRow(r)).join('')}</ul>` : ''}
+    ${wanted.length ? `<section class="block"><h2>Most wanted</h2><p class="hint">The records most collectors on Discogs are hunting for.</p></section>
+    <ul class="rows">${wanted.map((r) => recordRow(r, { sub: `${artistText(r)} · ${r.market_want.toLocaleString('en-PH')} want it` })).join('')}</ul>` : ''}
     ${FAMILY ? `<p class="updated pad">Updated ${esc(niceDate(state.info.updated))}</p>` : ''}
   </div>`;
 
@@ -752,6 +756,29 @@ function aboutCard(rec) {
   </div></section>`;
 }
 
+/** Worth now: Discogs figures for the record's vinyl pressings (asking prices; a suggested value when there is one). */
+const onDiscogs = (r) => r.market_scope === 'album' || r.market_scope === 'release';
+function marketCard(rec) {
+  if (!onDiscogs(rec) || !showPrices()) return '';
+  const n = (v) => Number(v || 0).toLocaleString('en-PH');
+  const sale = rec.market_for_sale
+    ? `${n(rec.market_for_sale)} ${rec.market_for_sale === 1 ? 'copy' : 'copies'} for sale${rec.market_low != null ? `, from ${pesoWhole.format(rec.market_low)}` : ''}`
+    : 'None for sale right now';
+  const value = rec.market_value != null
+    ? `<p class="worth">About ${pesoWhole.format(rec.market_value)}</p><p class="hint">Suggested for a ${esc(rec.market_value_grade || 'VG+')} copy, from recent sales on Discogs.</p>` : '';
+  const url = /^https:\/\/www\.discogs\.com\//.test(rec.market_url || '') ? rec.market_url : '';
+  return `<section class="block"><div class="about-card market-card">
+    <h2>Worth now</h2>
+    ${value}
+    <ul class="market-facts">
+      <li><span>On sale</span><strong>${esc(sale)}</strong></li>
+      <li><span>Collectors</span><strong>${n(rec.market_have)} have it · ${n(rec.market_want)} want it</strong></li>
+    </ul>
+    <p class="hint">${rec.market_scope === 'album' ? 'Across its most common vinyl pressings. ' : ''}Checked ${esc(niceDate(rec.market_checked))}; pesos at the day's dollar rate.</p>
+    ${url ? `<a class="pill market-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">See listings on Discogs</a>` : ''}
+  </div></section>`;
+}
+
 function renderRecord(rec) {
   if (!rec) {
     main.innerHTML = `<div class="page"><div class="top-bar pad"><a class="round-btn" href="#/" data-back aria-label="Back">${ICON.back}</a></div>
@@ -778,6 +805,7 @@ function renderRecord(rec) {
       ${rec.lent_to ? `<p class="lent">Lent to ${esc(rec.lent_to)}${rec.lent_since ? ` since ${esc(niceDate(rec.lent_since))}` : ''}</p>` : ''}
       ${FAMILY ? '' : `<div class="actions"><a class="pill" href="#/r/${rec.id}/edit">Edit</a><a class="pill" href="#/r/${rec.id}/cover">${ICON.image}${rec.cover ? 'Change cover' : 'Find a cover'}</a></div>`}
     </div>
+    ${marketCard(rec)}
     ${aboutCard(rec)}
     ${rec.notes ? `<section class="block"><h2>Story</h2><p class="story">${esc(rec.notes)}</p></section>`
       : FAMILY ? '' : '<section class="block"><h2>Story</h2><p class="hint">No story yet. Where was it found, and what does it bring back?</p></section>'}
