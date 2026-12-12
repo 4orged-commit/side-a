@@ -589,6 +589,21 @@ function block(title, body, emptyHint) {
   return `<section class="block"><h2>${esc(title)}</h2>${body ? `<dl class="facts">${body}</dl>` : `<p class="hint">${esc(emptyHint)}</p>`}</section>`;
 }
 
+/** About this record: written from its Wikipedia article (or its artist's), with a link to the source. */
+function aboutCard(rec) {
+  const facts = (rec.about_facts || '').split('\n').map((f) => f.trim()).filter(Boolean);
+  if (!rec.about && !facts.length) return '';
+  const heading = rec.about_kind === 'artist' ? `About ${esc(rec.artist)}` : 'About this record';
+  const source = /^https:\/\/[a-z]+\.wikipedia\.org\//.test(rec.about_url || '')
+    ? `<a class="source-link" href="${esc(rec.about_url)}" target="_blank" rel="noopener noreferrer">From Wikipedia</a>` : '';
+  return `<section class="block"><div class="about-card">
+    <h2>${heading}</h2>
+    ${rec.about ? `<p>${esc(rec.about)}</p>` : ''}
+    ${facts.length ? `<h3>Fun facts</h3><ul class="fun">${facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+    ${source}
+  </div></section>`;
+}
+
 function renderRecord(rec) {
   if (!rec) {
     main.innerHTML = `<div class="page"><div class="top-bar pad"><a class="round-btn" href="#/" data-back aria-label="Back">${ICON.back}</a></div>
@@ -615,6 +630,7 @@ function renderRecord(rec) {
       ${rec.lent_to ? `<p class="lent">Lent to ${esc(rec.lent_to)}${rec.lent_since ? ` since ${esc(niceDate(rec.lent_since))}` : ''}</p>` : ''}
       ${FAMILY ? '' : `<div class="actions"><a class="pill" href="#/r/${rec.id}/edit">Edit</a><a class="pill" href="#/r/${rec.id}/cover">${ICON.image}${rec.cover ? 'Change cover' : 'Find a cover'}</a></div>`}
     </div>
+    ${aboutCard(rec)}
     ${rec.notes ? `<section class="block"><h2>Story</h2><p class="story">${esc(rec.notes)}</p></section>`
       : FAMILY ? '' : '<section class="block"><h2>Story</h2><p class="hint">No story yet. Where was it found, and what does it bring back?</p></section>'}
     ${block('Condition and shelf', facts([
@@ -672,6 +688,12 @@ function renderEditor(rec) {
         <label class="field" for="f-notes"><span class="field-label">Notes and stories</span>
         <textarea class="input" id="f-notes" name="notes" rows="4" placeholder="Where it was found, and what it brings back">${esc(r.notes ?? '')}</textarea></label>
       </div>
+      <div class="group"><h2>About</h2>
+        <label class="field" for="f-about"><span class="field-label">About this record</span>
+        <textarea class="input" id="f-about" name="about" rows="4" placeholder="A few lines about the record">${esc(r.about ?? '')}</textarea></label>
+        <label class="field" for="f-about_facts"><span class="field-label">Fun facts (one per line)</span>
+        <textarea class="input" id="f-about_facts" name="about_facts" rows="4">${esc(r.about_facts ?? '')}</textarea></label>
+      </div>
       <div class="group"><h2>Pressing</h2>
         ${field('year', 'Released', r.year, { inputmode: 'numeric', placeholder: 'Year, e.g. 1967' })}
         ${field('label', 'Label', r.label)}
@@ -709,7 +731,7 @@ function renderEditor(rec) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const body = {};
-    for (const name of ['artist', 'title', 'shelf', 'notes', 'year', 'label', 'catno', 'format', 'country', 'genre', 'acquired', 'bought_from', 'price_paid', 'lent_to', 'lent_since']) {
+    for (const name of ['artist', 'title', 'shelf', 'notes', 'year', 'label', 'catno', 'format', 'country', 'genre', 'acquired', 'bought_from', 'price_paid', 'lent_to', 'lent_since', 'about', 'about_facts']) {
       const v = form.elements[name].value.trim();
       body[name] = v === '' ? null : v;
     }

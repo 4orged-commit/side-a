@@ -168,6 +168,16 @@ body.no-tabs #main { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 .grade { font-weight: 700; }
 .source { margin-top: 32px; color: var(--subtle); font-size: 12px; }
 
+/* ---- about this record */
+.about-card { padding: 16px; border-radius: 8px; background: var(--surface); }
+.about-card h2 { font: 700 18px/1.3 var(--sans); margin-bottom: 8px; }
+.about-card p { font: 400 15px/1.6 var(--sans); color: var(--soft); }
+.about-card h3 { margin: 16px 0 6px; font: 700 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.fun { margin: 0; padding-left: 20px; color: var(--soft); font: 400 15px/1.55 var(--sans); }
+.fun li + li { margin-top: 6px; }
+.fun li::marker { color: var(--accent); }
+.source-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; font: 600 13px var(--sans); color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+
 /* ---- editor and cover picker */
 .editor { max-width: 640px; margin: 0 auto; padding: 0 var(--gutter); }
 .ed-top { display: flex; align-items: center; justify-content: space-between; min-height: 56px; margin-left: -8px; }
