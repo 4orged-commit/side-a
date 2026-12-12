@@ -129,6 +129,30 @@ body.no-tabs #main { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 .search-box input::placeholder { color: #5e5e5e; }
 .search-box input:focus { box-shadow: 0 0 0 2px var(--accent); }
 .search-box input::-webkit-search-cancel-button { -webkit-appearance: none; }
+/* The × that clears a search box (the browser's own is hidden: it differs per browser). */
+.search-box input, .find-box input { padding-right: 44px; }
+.clear-btn { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.clear-btn[hidden] { display: none; }
+.search-box .clear-btn, .find-box .clear-btn { left: auto; }
+.search-box .clear-btn svg, .find-box .clear-btn svg { position: static; width: 20px; height: 20px; color: inherit; pointer-events: none; }
+.search-box .clear-btn { color: #5e5e5e; }
+.clear-btn:active { opacity: .6; }
+
+/* Lent out: the easter egg. Pops up, wags, goes away on its own (or on a tap). */
+.egg { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, .65); opacity: 0; transition: opacity .2s ease; }
+.egg.show { opacity: 1; }
+.egg-card { width: min(300px, 100%); padding: 18px 18px 22px; border-radius: 16px; background: #f8faf7; color: #121212; text-align: center; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); transform: scale(.6) translateY(24px); }
+.egg.show .egg-card { animation: egg-pop .45s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+.egg-img { display: block; width: 100%; max-width: 240px; height: auto; margin: 0 auto; transform-origin: 50% 100%; }
+.egg.show .egg-img { animation: egg-wag .28s ease-in-out .4s 6 alternate; }
+.egg-text { margin-top: 10px; font: 800 24px/1.2 var(--sans); letter-spacing: -.01em; }
+.egg.show .egg-text { animation: egg-rise .35s ease .45s both; }
+@keyframes egg-pop { from { transform: scale(.6) translateY(24px); } to { transform: none; } }
+@keyframes egg-wag { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@keyframes egg-rise { from { opacity: 0; transform: translateY(8px) scale(.9); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .egg-card, .egg.show .egg-card, .egg.show .egg-img, .egg.show .egg-text { animation: none; transform: none; }
+}
 .browse { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; padding: 0 var(--gutter); }
 .cat { position: relative; display: block; height: 104px; padding: 14px; border-radius: 8px; overflow: hidden; background: var(--cat); font: 700 16px/1.2 var(--sans); }
 .cat > span { position: relative; z-index: 1; display: block; max-width: 78%; overflow-wrap: anywhere; }
@@ -258,6 +282,16 @@ input[type="date"].input { color-scheme: dark; }
 .picker-actions .pill:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .status { min-height: 20px; margin-top: 8px; font-size: 14px; color: var(--muted); }
 .status.error { color: var(--error); }
+.press-help { margin-top: 12px; max-width: 560px; }
+.press-count { margin-top: 8px; }
+.press-row { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.press-row:disabled { opacity: .5; }
+.press-row[aria-current="true"] { background: rgba(240, 168, 72, .1); }
+.press-row .row-title, .press-row .row-sub { display: block; }
+.press-art { width: 56px; height: 56px; border-radius: 4px; overflow: hidden; background: var(--surface); }
+.press-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.yours { color: var(--accent); font-weight: 700; }
+@media (hover: hover) { .press-row:hover { background: rgba(255, 255, 255, .06); } }
 .cand { padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; }
 .cand:disabled { opacity: .5; }
 

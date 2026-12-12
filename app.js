@@ -27,6 +27,8 @@ const ICON = {
   list: svg('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"/>'),
   sort: svg('<path d="M7 4v16M4 17l3 3 3-3"/><path d="M17 20V4M14 7l3-3 3 3"/>'),
   shuffle: svg('<path d="M3 7h3.5c2 0 3.2 1 4.3 2.7l2.4 4.6C14.3 16 15.5 17 17.5 17H21"/><path d="M18 14l3 3-3 3"/><path d="M3 17h3.5c1.4 0 2.4-.5 3.2-1.4M14.3 8.4C15.1 7.5 16.1 7 17.5 7H21"/><path d="M18 4l3 3-3 3"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
+  clear: svg('<path d="M7 7l10 10M17 7 7 17"/>'),
   image: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'),
 };
 
@@ -350,7 +352,7 @@ async function route() {
   if (path === '/') state.tab = 'home';
   else if (path === '/search') state.tab = 'search';
   else if (path === '/library' || path === '/library/artists') state.tab = 'library';
-  else if (path === '/stats') state.tab = 'stats';
+  else if (path === '/stats' || path === '/stats/catalogue') state.tab = 'stats';
   document.body.classList.toggle('no-tabs', editing);
   renderTabs();
 
@@ -358,6 +360,7 @@ async function route() {
   if (path === '/') renderHome();
   else if (path === '/search') renderSearch();
   else if (path === '/stats') renderStats();
+  else if (path === '/stats/catalogue') renderCatalogue();
   else if (path === '/library' || path === '/library/artists') {
     state.filter = path === '/library/artists' ? 'artists' : state.filter === 'artists' ? 'records' : state.filter;
     renderLibrary();
@@ -366,6 +369,7 @@ async function route() {
   else if ((m = path.match(/^\/r\/(\d+)$/))) renderRecord(findRecord(+m[1]));
   else if ((m = path.match(/^\/r\/(\d+)\/edit$/))) { const rec = findRecord(+m[1]); rec ? renderEditor(rec) : renderRecord(null); }
   else if ((m = path.match(/^\/r\/(\d+)\/cover$/))) renderCoverPicker(findRecord(+m[1]));
+  else if ((m = path.match(/^\/r\/(\d+)\/pressing$/)) && !FAMILY) renderPressingPicker(findRecord(+m[1]));
   else if ((m = path.match(/^\/c\/([a-z]+)(?:\/(.*))?$/))) renderCollection(m[1], m[2] ? decodeURIComponent(m[2]) : '');
   else return go('#/', { replace: true });
   window.scrollTo(0, isBack ? state.scrolls[path] || 0 : 0);
@@ -502,6 +506,10 @@ function renderLibrary() {
   </div>`;
   renderLibraryResults();
   main.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.filter === 'lent') {
+      noLending();  // he never lends his records; the list only opens if something really is out
+      if (!state.records.some((r) => r.lent_to)) return;
+    }
     if (state.filter === b.dataset.filter) return;
     state.filter = b.dataset.filter;
     const target = state.filter === 'artists' ? '#/library/artists' : '#/library';
@@ -597,20 +605,8 @@ function renderStats() {
       <span class="hbar-track"><span class="hbar-fill"></span></span></a></li>`).join('')}</ol>`;
 
   main.innerHTML = `<div class="page stats">
-    <header class="head"><h1 class="h1">Stats</h1></header>
+    <header class="head"><h1 class="h1">Stats</h1><a class="icon-btn" href="#/stats/catalogue" aria-label="Catalogue progress" title="Catalogue progress">${ICON.gear}</a></header>
     <div class="tiles pad">${tiles.map(([label, v]) => `<div class="tile"><div class="tile-label">${esc(label)}</div><div class="tile-value">${esc(v)}</div></div>`).join('')}</div>
-    <section class="block"><h2>Collection</h2>
-      <p class="hint">How complete the catalogue is.</p>
-      <ul class="meters">${[
-        ['Covers', all.filter((r) => r.cover).length],
-        ['About this record', all.filter((r) => r.about || r.about_facts).length],
-        ['Stories', all.filter((r) => r.notes).length],
-        ['Graded', all.filter((r) => r.media_grade || r.sleeve_grade).length],
-        ...(all.some((r) => r.market_checked) ? [['Found on Discogs', all.filter(onDiscogs).length]] : []),
-      ].map(([label, n]) => `<li class="meter" data-n="${n}"><span class="hbar-top"><span class="hbar-name">${esc(label)}</span>
-        <span class="hbar-val">${n.toLocaleString('en-PH')} of ${all.length.toLocaleString('en-PH')} · ${all.length ? Math.round((n / all.length) * 100) : 0}%</span></span>
-        <span class="meter-track"><span class="meter-fill"></span></span></li>`).join('')}</ul>
-    </section>
     ${money ? `<div class="chips" role="group" aria-label="Measure">${[['spent', 'Spent'], ['records', 'Records']].map(([k, l]) =>
       `<button class="chip" data-measure="${k}" aria-pressed="${measure === k}">${l}</button>`).join('')}</div>` : ''}
 
@@ -641,7 +637,6 @@ function renderStats() {
   </div>`;
 
   // Bar sizes are set from script (the page's security policy forbids inline styles).
-  main.querySelectorAll('.meter').forEach((m) => m.querySelector('.meter-fill').style.setProperty('--w', `${all.length ? (+m.dataset.n / all.length) * 100 : 0}%`));
   const yearValues = years.map(value);
   const maxYear = Math.max(1, ...yearValues);
   const peak = yearValues.indexOf(Math.max(...yearValues));
@@ -698,6 +693,78 @@ function renderStats() {
     window.scrollTo(0, y);
   }));
 }
+
+// ---------- Catalogue progress (behind the gear on Stats): how complete the catalogue is
+function renderCatalogue() {
+  const all = state.records;
+  const rows = [
+    ['Covers', all.filter((r) => r.cover).length],
+    ['About this record', all.filter((r) => r.about || r.about_facts).length],
+    ['Stories', all.filter((r) => r.notes).length],
+    ['Graded', all.filter((r) => r.media_grade || r.sleeve_grade).length],
+    ['Pressing picked', all.filter((r) => r.market_scope === 'pressing').length],
+    ...(all.some((r) => r.market_checked) ? [['Found on Discogs', all.filter(onDiscogs).length]] : []),
+  ];
+  main.innerHTML = `<div class="page stats">
+    <div class="top-bar pad"><a class="round-btn" href="#/stats" data-back aria-label="Back to Stats">${ICON.back}</a></div>
+    <header class="head"><h1 class="h1">Catalogue</h1></header>
+    <section class="block"><p class="hint">How complete the catalogue is.</p>
+      <ul class="meters">${rows.map(([label, n]) => `<li class="meter" data-n="${n}"><span class="hbar-top"><span class="hbar-name">${esc(label)}</span>
+        <span class="hbar-val">${n.toLocaleString('en-PH')} of ${all.length.toLocaleString('en-PH')} · ${all.length ? Math.round((n / all.length) * 100) : 0}%</span></span>
+        <span class="meter-track"><span class="meter-fill"></span></span></li>`).join('')}</ul>
+    </section>
+    ${FAMILY ? `<p class="updated pad">Updated ${esc(niceDate(state.info.updated))}</p>` : ''}
+  </div>`;
+  // Bar sizes are set from script (the page's security policy forbids inline styles).
+  main.querySelectorAll('.meter').forEach((m) => m.querySelector('.meter-fill').style.setProperty('--w', `${all.length ? (+m.dataset.n / all.length) * 100 : 0}%`));
+}
+
+// ---------- Lent out: he never lends his records (an easter egg)
+function noLending() {
+  document.querySelector('.egg')?.remove();
+  const egg = document.createElement('div');
+  egg.className = 'egg';
+  egg.setAttribute('role', 'alert');
+  egg.innerHTML = '<div class="egg-card"><img class="egg-img" src="egg.png" alt="AH AH AH!"><p class="egg-text">Di ako nagpapahiram!</p></div>';
+  document.body.append(egg);
+  requestAnimationFrame(() => requestAnimationFrame(() => egg.classList.add('show')));
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    egg.classList.remove('show');
+    setTimeout(() => egg.remove(), 250);
+  };
+  egg.addEventListener('click', close);
+  setTimeout(close, 3400);
+}
+
+// ---------- an × in every search box that clears it
+function addClearButtons(root) {
+  root.querySelectorAll('.search-box, .find-box').forEach((box) => {
+    const input = box.querySelector('input');
+    if (!input || box.querySelector('.clear-btn')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'clear-btn';
+    b.setAttribute('aria-label', 'Clear');
+    b.innerHTML = ICON.clear;
+    b.hidden = !input.value;
+    b.addEventListener('pointerdown', (e) => e.preventDefault());  // keeps the keyboard up
+    b.addEventListener('click', () => {
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+      b.hidden = true;
+    });
+    box.append(b);
+  });
+}
+new MutationObserver(() => addClearButtons(main)).observe(main, { childList: true, subtree: true });
+document.addEventListener('input', (e) => {
+  const b = e.target.closest?.('.search-box, .find-box')?.querySelector('.clear-btn');
+  if (b) b.hidden = !e.target.value;
+});
 
 // ---------- a collection page (an artist, a shop, a year...)
 function renderCollection(kind, value) {
@@ -757,7 +824,7 @@ function aboutCard(rec) {
 }
 
 /** Worth now: Discogs figures for the record's vinyl pressings (asking prices; a suggested value when there is one). */
-const onDiscogs = (r) => r.market_scope === 'album' || r.market_scope === 'release';
+const onDiscogs = (r) => ['album', 'release', 'pressing'].includes(r.market_scope);
 function marketCard(rec) {
   if (!onDiscogs(rec) || !showPrices()) return '';
   const n = (v) => Number(v || 0).toLocaleString('en-PH');
@@ -774,7 +841,7 @@ function marketCard(rec) {
       <li><span>On sale</span><strong>${esc(sale)}</strong></li>
       <li><span>Collectors</span><strong>${n(rec.market_have)} have it · ${n(rec.market_want)} want it</strong></li>
     </ul>
-    <p class="hint">${rec.market_scope === 'album' ? 'Across its most common vinyl pressings. ' : ''}Checked ${esc(niceDate(rec.market_checked))}; pesos at the day's dollar rate.</p>
+    <p class="hint">${rec.market_scope === 'album' ? 'Across its most common vinyl pressings. ' : rec.market_scope === 'pressing' ? 'For this exact pressing. ' : ''}Checked ${esc(niceDate(rec.market_checked))}; pesos at the day's dollar rate.</p>
     ${url ? `<a class="pill market-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">See listings on Discogs</a>` : ''}
   </div></section>`;
 }
@@ -803,7 +870,7 @@ function renderRecord(rec) {
       ${meta ? `<p class="meta">${esc(meta)}</p>` : ''}
       ${quick.length ? `<div class="tags">${quick.map((q) => `<span class="tag">${esc(q)}</span>`).join('')}</div>` : ''}
       ${rec.lent_to ? `<p class="lent">Lent to ${esc(rec.lent_to)}${rec.lent_since ? ` since ${esc(niceDate(rec.lent_since))}` : ''}</p>` : ''}
-      ${FAMILY ? '' : `<div class="actions"><a class="pill" href="#/r/${rec.id}/edit">Edit</a><a class="pill" href="#/r/${rec.id}/cover">${ICON.image}${rec.cover ? 'Change cover' : 'Find a cover'}</a></div>`}
+      ${FAMILY ? '' : `<div class="actions"><a class="pill" href="#/r/${rec.id}/edit">Edit</a><a class="pill" href="#/r/${rec.id}/cover">${ICON.image}${rec.cover ? 'Change cover' : 'Find a cover'}</a><a class="pill" href="#/r/${rec.id}/pressing">${rec.discogs_id ? 'Change pressing' : 'Pick your pressing'}</a></div>`}
     </div>
     ${marketCard(rec)}
     ${aboutCard(rec)}
@@ -815,7 +882,7 @@ function renderRecord(rec) {
     ${block('Pressing', facts([
       ['Released', rec.year], ['Label', rec.label], ['Catalogue number', rec.catno],
       ['Format', rec.format], ['Country', rec.country], ['Genre', rec.genre],
-    ]), 'No pressing details yet. The label and catalogue number are usually on the spine.')}
+    ]), FAMILY ? 'No pressing details yet.' : 'No pressing details yet. Tap "Pick your pressing" to fill them in from Discogs.')}
     ${block('Bought', facts([
       ['Year', rec.acquired], ['From', rec.bought_from],
       ['Price', showPrices() && hasPrice(rec) ? peso.format(rec.price_paid) : null],
@@ -1091,6 +1158,102 @@ function renderCoverPicker(rec) {
       busy('Saving the cover…');
       try {
         done(await api(`api/records/${rec.id}/cover`, { method: 'POST', body: { image: c.image, source: `${c.source}: ${c.artist} – ${c.title}` } }), 'Cover saved');
+      } catch (ex) {
+        failed(ex.message);
+      }
+    }));
+  };
+  look();
+}
+
+// ---------- Pick your pressing: which Discogs pressing this copy is (fills its details, prices that pressing)
+function renderPressingPicker(rec) {
+  if (!rec) return renderRecord(null);
+  const here = `#/r/${rec.id}/pressing`;
+  main.innerHTML = `<div class="page picker">
+    <div class="ed-top pad"><a class="text-btn" href="#/r/${rec.id}" data-back>Cancel</a></div>
+    <div class="pad">
+      <h1 class="ed-title">Your pressing</h1>
+      <p class="meta">${titleHtml(rec)} · ${esc(artistText(rec))}</p>
+      <p class="hint press-help">Match the label in the middle of the record and the catalogue number on the spine or the back.
+        Picking one fills in the pressing details and shows prices for that exact pressing.</p>
+      ${rec.discogs_id ? '<div class="picker-actions"><button class="text-btn" id="unpick">Not sure: back to all pressings</button></div>' : ''}
+      <div class="status" id="pk-status" role="status"></div>
+    </div>
+    <div id="press"><p class="hint pad">Looking up its pressings on Discogs…</p></div>
+  </div>`;
+
+  const status = document.getElementById('pk-status');
+  const busy = (message) => {
+    status.classList.remove('error');
+    status.textContent = message;
+    main.querySelectorAll('button, input').forEach((b) => { b.disabled = true; });
+  };
+  const failed = (message) => {
+    status.classList.add('error');
+    status.textContent = message;
+    main.querySelectorAll('button, input').forEach((b) => { b.disabled = false; });
+  };
+  const done = (saved, message) => {
+    putRecord(saved);
+    toast(message);
+    backTo(`#/r/${rec.id}`);
+  };
+  document.getElementById('unpick')?.addEventListener('click', async () => {
+    busy('Going back to all pressings…');
+    try {
+      done(await api(`api/records/${rec.id}/pressing`, { method: 'DELETE' }), 'Back to all pressings');
+    } catch (ex) {
+      failed(ex.message);
+    }
+  });
+
+  const box = document.getElementById('press');
+  const look = async () => {
+    let data;
+    try {
+      data = await api(`api/records/${rec.id}/pressings`);
+    } catch (ex) {
+      if (location.hash !== here) return;
+      box.innerHTML = `<p class="hint pad">${esc(ex.message)}</p><button class="text-btn accent pad" id="again">Try again</button>`;
+      document.getElementById('again').onclick = () => { box.innerHTML = '<p class="hint pad">Looking again…</p>'; look(); };
+      return;
+    }
+    if (location.hash !== here) return;
+    const list = data.pressings;
+    if (!list.length) {
+      box.innerHTML = `<p class="hint pad">${rec.artist && rec.title
+        ? "Discogs doesn't have this record as a vinyl pressing, or the name in the spreadsheet is too different to be sure."
+        : 'Add both the artist and the title first, so Discogs can find it.'}</p>`;
+      return;
+    }
+    const line1 = (p) => [p.label, p.catno].filter(Boolean).join(' · ') || p.title;
+    const line2 = (p) => [p.country, p.released, p.format].filter(Boolean).join(' · ');
+    box.innerHTML = `${list.length > 6 ? `<div class="find-box">${ICON.search}<input id="pf" type="search" placeholder="Label, catalogue number, country or year" aria-label="Filter pressings" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>` : ''}
+      <p class="hint pad press-count" id="pc">${list.length === 1 ? 'One pressing on Discogs.' : `${list.length.toLocaleString('en-PH')} vinyl pressings, most owned first.`}</p>
+      <ul class="rows" id="pl">${list.map((p, i) => `<li data-text="${esc(`${p.label} ${p.catno} ${p.country} ${p.released} ${p.format} ${p.title}`.toLowerCase())}">
+        <button class="row press-row" data-i="${i}"${p.id === data.current ? ' aria-current="true"' : ''}>
+          <span class="art press-art">${p.thumb ? `<img src="${esc(p.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>
+          <span class="row-main"><span class="row-title">${esc(line1(p))}</span><span class="row-sub">${esc(line2(p))}</span>
+          <span class="row-sub">${p.id === data.current ? '<strong class="yours">Your pressing</strong> · ' : ''}${p.have.toLocaleString('en-PH')} have it</span></span>
+        </button></li>`).join('')}</ul>`;
+    box.querySelectorAll('.press-art img').forEach((img) => img.addEventListener('error', () => img.remove()));
+    const filter = document.getElementById('pf');
+    filter?.addEventListener('input', () => {
+      const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      box.querySelectorAll('#pl > li').forEach((li) => {
+        const ok = words.every((w) => li.dataset.text.includes(w));
+        li.hidden = !ok;
+        shown += ok;
+      });
+      document.getElementById('pc').textContent = words.length ? `${shown.toLocaleString('en-PH')} of ${list.length.toLocaleString('en-PH')} pressings` : `${list.length.toLocaleString('en-PH')} vinyl pressings, most owned first.`;
+    });
+    box.querySelectorAll('.press-row').forEach((b) => b.addEventListener('click', async () => {
+      const p = list[+b.dataset.i];
+      busy('Saving your pressing and checking its prices…');
+      try {
+        done(await api(`api/records/${rec.id}/pressing`, { method: 'POST', body: { release_id: p.id } }), 'Pressing saved');
       } catch (ex) {
         failed(ex.message);
       }
