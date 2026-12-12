@@ -741,7 +741,7 @@ function block(title, body, emptyHint) {
 function aboutCard(rec) {
   const facts = (rec.about_facts || '').split('\n').map((f) => f.trim()).filter(Boolean);
   if (!rec.about && !facts.length) return '';
-  const heading = rec.about_kind === 'artist' ? `About ${esc(rec.artist)}` : 'About this record';
+  const heading = (rec.about_kind || '').startsWith('artist') ? 'About the artist' :'About this record';
   const source = /^https:\/\/[a-z]+\.wikipedia\.org\//.test(rec.about_url || '')
     ? `<a class="source-link" href="${esc(rec.about_url)}" target="_blank" rel="noopener noreferrer">From Wikipedia</a>` : '';
   return `<section class="block"><div class="about-card">
