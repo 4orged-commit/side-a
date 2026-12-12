@@ -19,6 +19,9 @@ const ICON = {
   library: svg('<path d="M5 4v16M10 4v16"/><path d="m14.5 4.5 4.5 15"/>'),
   libraryOn: svg('<path d="M5 4v16M10 4v16" stroke-width="3"/><path d="m14.5 4.5 4.5 15" stroke-width="3"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  stats: svg('<path d="M5 20V11M12 20V4M19 20v-6"/>'),
+  statsOn: svg('<path d="M5 20V11M12 20V4M19 20v-6" stroke-width="3.2"/>'),
+  refresh: svg('<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>'),
   back: svg('<path d="m15 5-7 7 7 7"/>'),
   grid: svg('<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>'),
   list: svg('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"/>'),
@@ -34,7 +37,7 @@ const prefs = {
 
 const state = {
   records: null, info: null, rev: 0, query: '', tab: 'home', scrolls: {},
-  sort: prefs.get('sort', 'artist'), view: prefs.get('view', 'grid'), filter: 'records', artistQuery: '', searchKind: 'all',
+  sort: prefs.get('sort', 'artist'), view: prefs.get('view', 'grid'), filter: 'records', artistQuery: '', searchKind: 'all', statMeasure: 'spent',
 };
 if (!SORTS.some(([k]) => k === state.sort)) state.sort = 'artist';
 
@@ -142,13 +145,19 @@ async function api(path, { method = 'GET', body } = {}) {
   }
   let res;
   try {
-    res = await fetch(path, opts);
+    res = await fetch(path, { ...opts, cache: 'no-store' });
   } catch {
     throw new Error("Can't reach the Side A server. Check that it's running, then try again.");
   }
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(data?.error || 'Something went wrong on the server. Try again.');
   return data;
+}
+
+/** Reloads everything fresh: the page itself (a new address skips any cached copy), the app and the records. */
+function refreshAll() {
+  document.body.classList.add('refreshing');
+  location.replace(`${location.pathname}?r=${Date.now()}${location.hash || '#/'}`);
 }
 
 async function load() {
@@ -266,7 +275,7 @@ function recordTiles(list) {
 }
 
 // ---------- tabs and navigation
-const TABS = [['home', '#/', 'Home'], ['search', '#/search', 'Search'], ['library', '#/library', 'Library']];
+const TABS = [['home', '#/', 'Home'], ['search', '#/search', 'Search'], ['library', '#/library', 'Library'], ['stats', '#/stats', 'Stats']];
 
 function renderTabs() {
   tabsEl.innerHTML = TABS.map(([key, href, label]) => {
@@ -341,12 +350,14 @@ async function route() {
   if (path === '/') state.tab = 'home';
   else if (path === '/search') state.tab = 'search';
   else if (path === '/library' || path === '/library/artists') state.tab = 'library';
+  else if (path === '/stats') state.tab = 'stats';
   document.body.classList.toggle('no-tabs', editing);
   renderTabs();
 
   if (path === '/shuffle') return shuffle();
   if (path === '/') renderHome();
   else if (path === '/search') renderSearch();
+  else if (path === '/stats') renderStats();
   else if (path === '/library' || path === '/library/artists') {
     state.filter = path === '/library/artists' ? 'artists' : state.filter === 'artists' ? 'records' : state.filter;
     renderLibrary();
@@ -388,7 +399,9 @@ function renderHome() {
   const lent = state.records.filter((r) => r.lent_to);
   const latestYear = ix.years[0];
   main.innerHTML = `<div class="page home">
-    <header class="head"><h1 class="h1">${greeting()}</h1>${FAMILY ? '' : `<a class="icon-btn" href="#/add" aria-label="Add a record">${ICON.plus}</a>`}</header>
+    <header class="head"><h1 class="h1">${greeting()}</h1><div class="head-actions">
+      <button class="icon-btn" id="refresh" aria-label="Refresh" title="Refresh">${ICON.refresh}</button>
+      ${FAMILY ? '' : `<a class="icon-btn" href="#/add" aria-label="Add a record">${ICON.plus}</a>`}</div></header>
     <div class="quick">${quick.join('')}</div>
     ${shelf('Recently added', '#/c/recent', coversFirst(ix.recent.slice(0, 40)).slice(0, 15).map(card))}
     ${shelf('Top artists', '#/library/artists', ix.artists.slice(0, 15).map((a) => groupCard('artist', a, count(a.records.length, 'record'))))}
@@ -398,6 +411,7 @@ function renderHome() {
     ${shelf('Shops', '', ix.shops.slice(0, 15).map((s) => groupCard('shop', s, count(s.records.length, 'record'))))}
     ${FAMILY ? `<p class="updated pad">Updated ${esc(niceDate(state.info.updated))}</p>` : ''}
   </div>`;
+  document.getElementById('refresh').addEventListener('click', refreshAll);
 }
 
 // ---------- Search
@@ -472,11 +486,11 @@ function renderLibrary() {
   const priced = state.records.filter(hasPrice);
   const spent = priced.reduce((sum, r) => sum + r.price_paid, 0);
   const artists = state.filter === 'artists';
-  const summary = `${count(total, 'record')}${showPrices() && priced.length ? ` · ${pesoWhole.format(spent)} spent` : ''}`
+  const summary = `${count(total, 'record')}`
     + (FAMILY ? ` · updated ${esc(niceDate(state.info.updated))}` : '');
   main.innerHTML = `<div class="page">
     <header class="head"><h1 class="h1">Your Library</h1>${FAMILY ? '' : `<a class="icon-btn" href="#/add" aria-label="Add a record">${ICON.plus}</a>`}</header>
-    <p class="summary">${summary}${showPrices() && priced.length && priced.length < total ? ` <span class="subtle">(${priced.length.toLocaleString('en-PH')} with a price)</span>` : ''}</p>
+    <p class="summary">${summary}</p>
     <div class="chips" role="group" aria-label="Show">${FILTERS.map(([k, label]) => `<button class="chip" data-filter="${k}" aria-pressed="${state.filter === k}">${label}</button>`).join('')}</div>
     ${artists
       ? `<div class="find-box">${ICON.search}<input id="af" type="search" placeholder="Find an artist" aria-label="Find an artist" value="${esc(state.artistQuery)}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>`
@@ -545,6 +559,128 @@ function renderLibraryResults() {
     return;
   }
   box.innerHTML = state.view === 'grid' ? recordTiles(list) : `<ul class="rows">${list.map((r) => recordRow(r)).join('')}</ul>`;
+}
+
+// ---------- Stats: the numbers, including what was spent (one hue, the accent; tap a bar for its figure)
+const pesoCompact = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', notation: 'compact', maximumFractionDigits: 1 });
+const PRICE_BANDS = [[0, 500, 'Under ₱500'], [500, 1000, '₱500–999'], [1000, 2000, '₱1,000–1,999'], [2000, 5000, '₱2,000–4,999'], [5000, Infinity, '₱5,000 and up']];
+
+function renderStats() {
+  const money = showPrices();
+  if (!money) state.statMeasure = 'records';
+  const all = state.records;
+  const priced = all.filter(hasPrice);
+  const spent = priced.reduce((s, r) => s + r.price_paid, 0);
+  const ix = indexes();
+  const measure = state.statMeasure;
+  const value = (g) => (measure === 'spent' ? g.records.filter(hasPrice).reduce((s, r) => s + r.price_paid, 0) : g.records.length);
+  const fmt = (v) => (measure === 'spent' ? pesoCompact.format(v) : v.toLocaleString('en-PH'));
+  const fmtFull = (v) => (measure === 'spent' ? pesoWhole.format(v) : count(v, 'record'));
+
+  const years = [...ix.years].filter((y) => /^\d{4}$/.test(y.key)).sort((a, b) => a.key.localeCompare(b.key));
+  const noYear = all.filter((r) => !/^\d{4}$/.test(String(r.acquired || ''))).length;
+  const shops = [...ix.shops].sort((a, b) => value(b) - value(a)).slice(0, 8);
+  const bands = PRICE_BANDS.map(([lo, hi, label]) => ({ label, n: priced.filter((r) => r.price_paid >= lo && r.price_paid < hi).length }));
+  const priciest = [...priced].sort((a, b) => b.price_paid - a.price_paid).slice(0, 10);
+
+  const tiles = [
+    ['Records', all.length.toLocaleString('en-PH')],
+    ...(money ? [['Spent', pesoCompact.format(spent)], ['Average price', priced.length ? pesoWhole.format(spent / priced.length) : '–']] : []),
+    ['Artists', ix.artists.length.toLocaleString('en-PH')],
+    ...(money ? [] : [['Shops', ix.shops.length.toLocaleString('en-PH')], ['Years', years.length.toLocaleString('en-PH')]]),
+  ];
+  const table = (head, rows) => `<details class="table-view"><summary>Show as a table</summary><table><thead><tr>${head.map((h, i) => `<th${i ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${i ? ' class="num"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
+  const hbars = (items, href) => `<ol class="hbars">${items.map((it, i) => `<li><a class="hbar" ${href ? `href="${href(it)}"` : 'tabindex="-1"'} data-i="${i}">
+      <span class="hbar-top"><span class="hbar-name">${esc(it.name)}</span><span class="hbar-val">${esc(it.text)}</span></span>
+      <span class="hbar-track"><span class="hbar-fill"></span></span></a></li>`).join('')}</ol>`;
+
+  main.innerHTML = `<div class="page stats">
+    <header class="head"><h1 class="h1">Stats</h1></header>
+    <div class="tiles pad">${tiles.map(([label, v]) => `<div class="tile"><div class="tile-label">${esc(label)}</div><div class="tile-value">${esc(v)}</div></div>`).join('')}</div>
+    ${money ? `<div class="chips" role="group" aria-label="Measure">${[['spent', 'Spent'], ['records', 'Records']].map(([k, l]) =>
+      `<button class="chip" data-measure="${k}" aria-pressed="${measure === k}">${l}</button>`).join('')}</div>` : ''}
+
+    <section class="block"><h2>By year bought</h2>
+      <p class="hint">${measure === 'spent' ? 'What was spent each year.' : 'Records bought each year.'}${noYear ? ` ${count(noYear, 'record')} without a year aren't shown.` : ''}</p>
+      <div class="cols" id="cols" role="list">${years.map((y, i) => `<button class="col" role="listitem" data-i="${i}" aria-label="${esc(`${y.name}: ${fmtFull(value(y))}`)}">
+        <span class="col-bar"><span class="col-v" hidden></span></span><span class="col-x">${esc(y.name.slice(2))}</span></button>`).join('')}
+        <div class="tip" id="tip" hidden></div></div>
+      ${table(['Year', 'Records', ...(money ? ['Spent'] : [])], years.map((y) => [y.name, String(y.records.length), ...(money ? [pesoWhole.format(y.records.filter(hasPrice).reduce((s, r) => s + r.price_paid, 0))] : [])]))}
+    </section>
+
+    <section class="block"><h2>Where it was bought</h2>
+      <p class="hint">Top ${shops.length} shops ${measure === 'spent' ? 'by money spent' : 'by records bought'}. Tap one to see its records.</p>
+      ${hbars(shops.map((s) => ({ name: s.name, v: value(s), text: measure === 'spent' ? `${pesoCompact.format(value(s))} · ${s.records.length}` : count(s.records.length, 'record') })), (it) => `#/c/shop/${enc(shops.find((s) => s.name === it.name).key)}`)}
+      ${table(['Shop', 'Records', ...(money ? ['Spent'] : [])], shops.map((s) => [s.name, String(s.records.length), ...(money ? [pesoWhole.format(s.records.filter(hasPrice).reduce((t, r) => t + r.price_paid, 0))] : [])]))}
+    </section>
+
+    ${money && priced.length ? `<section class="block"><h2>Price ranges</h2>
+      <p class="hint">How many records fall in each range.</p>
+      ${hbars(bands.map((b) => ({ name: b.label, v: b.n, text: count(b.n, 'record') })))}
+    </section>
+
+    <section class="block"><h2>Most expensive</h2></section>
+    <ul class="rows">${priciest.map((r) => recordRow(r)).join('')}</ul>` : ''}
+    ${FAMILY ? `<p class="updated pad">Updated ${esc(niceDate(state.info.updated))}</p>` : ''}
+  </div>`;
+
+  // Bar sizes are set from script (the page's security policy forbids inline styles).
+  const yearValues = years.map(value);
+  const maxYear = Math.max(1, ...yearValues);
+  const peak = yearValues.indexOf(Math.max(...yearValues));
+  main.querySelectorAll('.col').forEach((col, i) => {
+    col.querySelector('.col-bar').style.setProperty('--h', `${(yearValues[i] / maxYear) * 100}%`);
+    if (i === peak && yearValues[i] > 0) {  // label only the tallest bar; the rest are in the tooltip and table
+      const v = col.querySelector('.col-v');
+      v.textContent = fmt(yearValues[i]);
+      v.hidden = false;
+    }
+  });
+  main.querySelectorAll('.hbars').forEach((list) => {
+    const fills = [...list.querySelectorAll('.hbar')];
+    const vals = list === main.querySelector('.hbars')
+      ? shops.map(value)
+      : bands.map((b) => b.n);
+    const max = Math.max(1, ...vals);
+    fills.forEach((el, i) => el.querySelector('.hbar-fill').style.setProperty('--w', `${(vals[i] / max) * 100}%`));
+  });
+
+  // Tooltip: tap, hover or focus a year's bar to read its figure.
+  const tip = document.getElementById('tip');
+  const cols = document.getElementById('cols');
+  const show = (col) => {
+    const y = years[+col.dataset.i];
+    tip.textContent = '';
+    const strong = document.createElement('strong');
+    strong.textContent = fmtFull(value(y));
+    const label = document.createElement('span');
+    label.textContent = `Bought in ${y.name}`;
+    tip.append(strong, label);
+    tip.hidden = false;
+    const box = cols.getBoundingClientRect();
+    const c = col.getBoundingClientRect();
+    const left = Math.min(Math.max(c.left - box.left + c.width / 2, 70), box.width - 70);
+    tip.style.setProperty('--x', `${left}px`);
+    cols.querySelectorAll('.col').forEach((x) => x.classList.toggle('on', x === col));
+    cols.classList.add('tipping');
+  };
+  const hide = () => { tip.hidden = true; cols.classList.remove('tipping'); cols.querySelectorAll('.col.on').forEach((x) => x.classList.remove('on')); };
+  cols.querySelectorAll('.col').forEach((col) => {
+    col.addEventListener('pointerenter', () => show(col));
+    col.addEventListener('focus', () => show(col));
+    col.addEventListener('click', () => show(col));
+    col.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hide(); });
+    col.addEventListener('blur', hide);
+  });
+
+  main.querySelectorAll('[data-measure]').forEach((b) => b.addEventListener('click', () => {
+    if (state.statMeasure === b.dataset.measure) return;
+    state.statMeasure = b.dataset.measure;
+    const y = window.scrollY;
+    renderStats();
+    window.scrollTo(0, y);
+  }));
 }
 
 // ---------- a collection page (an artist, a shop, a year...)
