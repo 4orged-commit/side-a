@@ -45,6 +45,8 @@ const sortName = (s) => norm(s).replace(/^the\s+/, '');
 const peso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const pesoWhole = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 });
 const hasPrice = (r) => r.price_paid !== null && r.price_paid !== undefined;
+// Dad's copy shows prices when its build says so (family.py: family_prices, on since 1.3.0).
+const showPrices = () => !FAMILY || !!state.info?.prices;
 const count = (n, one, many = one + 's') => `${n.toLocaleString('en-PH')} ${n === 1 ? one : many}`;
 const enc = encodeURIComponent;
 
@@ -255,12 +257,12 @@ function shelf(title, href, items) {
     <div class="scroller">${items.join('')}</div></section>`;
 }
 
-function recordRow(r, { sub = artistText(r), price = !FAMILY } = {}) {
+function recordRow(r, { sub = artistText(r), price = showPrices() } = {}) {
   return `<li><a class="row" href="#/r/${r.id}">${art(r)}<div class="row-main"><div class="row-title">${titleHtml(r)}</div><div class="row-sub">${esc(sub)}</div></div>${price && hasPrice(r) ? `<span class="row-meta">${pesoWhole.format(r.price_paid)}</span>` : ''}</a></li>`;
 }
 
 function recordTiles(list) {
-  return `<div class="grid">${list.map((r) => `<a class="card" href="#/r/${r.id}">${art(r)}<div class="card-title">${titleHtml(r)}</div><div class="card-sub">${esc(artistText(r))}</div>${!FAMILY && hasPrice(r) ? `<div class="card-sub price">${pesoWhole.format(r.price_paid)}</div>` : ''}</a>`).join('')}</div>`;
+  return `<div class="grid">${list.map((r) => `<a class="card" href="#/r/${r.id}">${art(r)}<div class="card-title">${titleHtml(r)}</div><div class="card-sub">${esc(artistText(r))}</div>${showPrices() && hasPrice(r) ? `<div class="card-sub price">${pesoWhole.format(r.price_paid)}</div>` : ''}</a>`).join('')}</div>`;
 }
 
 // ---------- tabs and navigation
@@ -470,12 +472,11 @@ function renderLibrary() {
   const priced = state.records.filter(hasPrice);
   const spent = priced.reduce((sum, r) => sum + r.price_paid, 0);
   const artists = state.filter === 'artists';
-  const summary = FAMILY
-    ? `${count(total, 'record')} · updated ${esc(niceDate(state.info.updated))}`
-    : `${count(total, 'record')}${priced.length ? ` · ${pesoWhole.format(spent)} spent` : ''}`;
+  const summary = `${count(total, 'record')}${showPrices() && priced.length ? ` · ${pesoWhole.format(spent)} spent` : ''}`
+    + (FAMILY ? ` · updated ${esc(niceDate(state.info.updated))}` : '');
   main.innerHTML = `<div class="page">
     <header class="head"><h1 class="h1">Your Library</h1>${FAMILY ? '' : `<a class="icon-btn" href="#/add" aria-label="Add a record">${ICON.plus}</a>`}</header>
-    <p class="summary">${summary}${!FAMILY && priced.length && priced.length < total ? ` <span class="subtle">(${priced.length.toLocaleString('en-PH')} with a price)</span>` : ''}</p>
+    <p class="summary">${summary}${showPrices() && priced.length && priced.length < total ? ` <span class="subtle">(${priced.length.toLocaleString('en-PH')} with a price)</span>` : ''}</p>
     <div class="chips" role="group" aria-label="Show">${FILTERS.map(([k, label]) => `<button class="chip" data-filter="${k}" aria-pressed="${state.filter === k}">${label}</button>`).join('')}</div>
     ${artists
       ? `<div class="find-box">${ICON.search}<input id="af" type="search" placeholder="Find an artist" aria-label="Find an artist" value="${esc(state.artistQuery)}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>`
@@ -556,7 +557,7 @@ function renderCollection(kind, value) {
   }
   const priced = c.records.filter(hasPrice);
   const spent = priced.reduce((s, r) => s + r.price_paid, 0);
-  const sub = [count(c.records.length, 'record'), !FAMILY && priced.length ? `${pesoWhole.format(spent)} spent` : ''].filter(Boolean).join(' · ');
+  const sub = [count(c.records.length, 'record'), showPrices() && priced.length ? `${pesoWhole.format(spent)} spent` : ''].filter(Boolean).join(' · ');
   main.innerHTML = `<div class="page coll">
     <div class="hero" id="hero">
       <div class="top-bar"><a class="round-btn" href="#/" data-back aria-label="Back">${ICON.back}</a></div>
@@ -625,7 +626,7 @@ function renderRecord(rec) {
     ]), 'No pressing details yet. The label and catalogue number are usually on the spine.')}
     ${block('Bought', facts([
       ['Year', rec.acquired], ['From', rec.bought_from],
-      ['Price', !FAMILY && hasPrice(rec) ? peso.format(rec.price_paid) : null],
+      ['Price', showPrices() && hasPrice(rec) ? peso.format(rec.price_paid) : null],
       ['In the spreadsheet', rec.sheet_no != null ? `No. ${rec.sheet_no}` : null],
     ]), 'Not recorded.')}
     ${more.length ? shelf(`More by ${rec.artist}`, `#/c/artist/${enc(artistGroup.key)}`, more.map(card)) : ''}
